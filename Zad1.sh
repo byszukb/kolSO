@@ -3,7 +3,6 @@
 FIFO="system_log.fifo"
 READER_PID=""
 
-# Sprzątanie: zakończ reader i usuń FIFO
 cleanup() {
     if [ -n "$READER_PID" ]; then
         kill "$READER_PID" 2>/dev/null
@@ -17,13 +16,11 @@ cleanup() {
 
 trap cleanup SIGINT EXIT
 
-# 1. Utwórz FIFO
 if [ -p "$FIFO" ]; then
     rm -f "$FIFO"
 fi
 mkfifo "$FIFO" || exit 1
 
-# 2. Proces "serwera" czyta z FIFO i dodaje [LOG]
 (
     while read -r line; do
         echo "[LOG] $line"

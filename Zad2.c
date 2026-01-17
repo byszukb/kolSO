@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <sys/wait.h>
+#include <time.h>
 
 
 typedef struct {
@@ -18,6 +19,9 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Użycie: %s <liczba_dzieci>\n", argv[0]);
         return 1;
     }
+    
+    unlink("my_fifo");
+
     if(mkfifo("my_fifo", 0666) == -1){
         if(errno != EEXIST){
             perror("mkfifo failed");
@@ -31,11 +35,18 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    int fd = open("my_fifo", O_RDONLY | O_NONBLOCK);
+    if (fd == -1) {
+        perror("open fifo for reading failed");
+        return 1;
+    }
+
     for(int i = 0; i < n; i++){
         pid_t pid = fork();
         if(pid == -1){
             perror("fork failed");
-            return 1;
+            n = i;
+            break;
         }
         if(pid == 0){
             int fd = open("my_fifo", O_WRONLY);
@@ -45,7 +56,7 @@ int main(int argc, char *argv[]) {
             }
 
             int child_pid = getpid();
-            srand(child_pid);
+            srand(time(NULL) ^ getpid());
             int random_number = rand();
             ChildData data = { child_pid, random_number };
             if (write(fd, &data, sizeof(data)) != sizeof(data)) {
@@ -57,11 +68,9 @@ int main(int argc, char *argv[]) {
     }
     
     int sum = 0;
-    int fd = open("my_fifo", O_RDONLY);
-    if (fd == -1) {
-        perror("open fifo for reading failed");
-        return 1;
-    }
+    
+    int flags = fcntl(fd, F_GETFL);
+    fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
 
     ChildData data;
     while(read(fd, &data, sizeof(data)) > 0) {
