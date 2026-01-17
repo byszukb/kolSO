@@ -11,6 +11,7 @@ cleanup() {
     if [ -n "$FIFO" ] && [ -p "$FIFO" ]; then
         rm -f "$FIFO"
     fi
+    echo "=== CLEANUP ZAKOŃCZONY ==="
     exit 0
 }
 
